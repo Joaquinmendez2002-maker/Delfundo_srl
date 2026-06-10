@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import '../models/entrega.dart';
-import '../database/entrega_db.dart';
 
 class EntregaForm extends StatefulWidget {
   final Entrega? entrega;
-
   EntregaForm({this.entrega});
 
   @override
@@ -50,36 +48,37 @@ class _EntregaFormState extends State<EntregaForm> {
   void initState() {
     super.initState();
     if (widget.entrega != null) {
-      _cliente = widget.entrega!.cliente;
-      _estado = widget.entrega!.estado;
+      _cliente  = widget.entrega!.cliente;
+      _estado   = widget.entrega!.estado;
       _producto = widget.entrega!.productoDevuelto;
-      _causa = widget.entrega!.causaDevolucion;
-      _motivo = widget.entrega!.motivoEspecifico;
+      _causa    = widget.entrega!.causaDevolucion;
+      _motivo   = widget.entrega!.motivoEspecifico;
     }
   }
 
-  void _save() async {
+  // ✅ BUG CORREGIDO: el form solo construye el objeto y lo devuelve con pop().
+  // La inserción/actualización la maneja home_screen.dart, NO el form.
+  void _save() {
     if (_formKey.currentState!.validate()) {
-      final nueva = Entrega(
+      final entrega = Entrega(
         id: widget.entrega?.id,
         cliente: _cliente,
         estado: _estado,
         productoDevuelto: _estado == 'No entregado' ? _producto : null,
-        causaDevolucion: _estado == 'No entregado' ? _causa : null,        // ✅ correcto
-        motivoEspecifico: _estado == 'No entregado' ? _motivo : null,      // ✅ correcto
-        ubicacion: null,                                                   // si quieres agregar GPS luego
+        causaDevolucion:  _estado == 'No entregado' ? _causa    : null,
+        motivoEspecifico: _estado == 'No entregado' ? _motivo   : null,
+        ubicacion: null,
         fecha: DateTime.now(),
       );
-
-      await EntregaDatabase.insertarEntrega(nueva);
-      Navigator.of(context).pop(nueva);
+      Navigator.of(context).pop(entrega); // solo devuelve, NO guarda
     }
   }
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+      padding: EdgeInsets.only(
+          bottom: MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(16),
         child: Form(
@@ -87,81 +86,173 @@ class _EntregaFormState extends State<EntregaForm> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
+              // Indicador visual en la parte superior del sheet
+              Container(
+                width: 40, height: 4,
+                margin: EdgeInsets.only(bottom: 16),
+                decoration: BoxDecoration(
+                  color: Colors.grey[300],
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+
+              Text(
+                widget.entrega == null ? 'Nueva Entrega' : 'Editar Entrega',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.green[700],
+                ),
+              ),
+              SizedBox(height: 16),
+
+              // Cliente
               DropdownButtonFormField<String>(
                 value: _cliente,
-                decoration: InputDecoration(labelText: 'Cliente'),
+                decoration: InputDecoration(
+                  labelText: 'Cliente',
+                  prefixIcon: Icon(Icons.person_outline, color: Colors.green[600]),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.green.shade600, width: 2),
+                  ),
+                ),
                 items: _clientes
                     .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: (v) => setState(() => _cliente = v!),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'Seleccione un cliente' : null,
+                validator: (v) =>
+                    v == null || v.isEmpty ? 'Seleccione un cliente' : null,
               ),
               SizedBox(height: 12),
+
+              // Estado
               DropdownButtonFormField<String>(
                 value: _estado,
-                decoration: InputDecoration(labelText: 'Estado de entrega'),
+                decoration: InputDecoration(
+                  labelText: 'Estado de entrega',
+                  prefixIcon: Icon(Icons.local_shipping_outlined, color: Colors.green[600]),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.green.shade600, width: 2),
+                  ),
+                ),
                 items: ['Entregado', 'No entregado']
                     .map((e) => DropdownMenuItem(value: e, child: Text(e)))
                     .toList(),
                 onChanged: (v) => setState(() {
-                  _estado = v!;
-                  _causa = null;
-                  _motivo = null;
+                  _estado  = v!;
+                  _causa   = null;
+                  _motivo  = null;
+                  _producto = null;
                 }),
-                validator: (value) =>
-                value == null || value.isEmpty ? 'Seleccione un estado' : null,
+                validator: (v) =>
+                    v == null || v.isEmpty ? 'Seleccione un estado' : null,
               ),
+
+              // Campos extra solo si "No entregado"
               if (_estado == 'No entregado') ...[
                 SizedBox(height: 12),
+
+                // Producto devuelto
                 DropdownButtonFormField<String>(
                   value: _producto,
-                  decoration: InputDecoration(labelText: 'Producto devuelto'),
+                  decoration: InputDecoration(
+                    labelText: 'Producto devuelto',
+                    prefixIcon: Icon(Icons.inventory_2_outlined, color: Colors.red[400]),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.red.shade400, width: 2),
+                    ),
+                  ),
                   items: _productos
                       .map((p) => DropdownMenuItem(value: p, child: Text(p)))
                       .toList(),
                   onChanged: (v) => setState(() => _producto = v),
-                  validator: (value) =>
-                  value == null || value.isEmpty ? 'Seleccione un producto' : null,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Seleccione un producto' : null,
                 ),
                 SizedBox(height: 12),
+
+                // Causa
                 DropdownButtonFormField<String>(
                   value: _causa,
-                  decoration: InputDecoration(labelText: 'Causa de devolución'),
+                  decoration: InputDecoration(
+                    labelText: 'Causa de devolución',
+                    prefixIcon: Icon(Icons.warning_amber_outlined, color: Colors.red[400]),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                      borderSide: BorderSide(color: Colors.red.shade400, width: 2),
+                    ),
+                  ),
                   items: _motivosPorCausa.keys
                       .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                       .toList(),
                   onChanged: (v) => setState(() {
-                    _causa = v;
+                    _causa  = v;
                     _motivo = null;
                   }),
-                  validator: (value) =>
-                  value == null || value.isEmpty ? 'Seleccione una causa' : null,
+                  validator: (v) =>
+                      v == null || v.isEmpty ? 'Seleccione una causa' : null,
                 ),
+
+                // Motivo específico (solo si hay causa)
                 if (_causa != null) ...[
                   SizedBox(height: 12),
                   DropdownButtonFormField<String>(
                     value: _motivo,
-                    decoration: InputDecoration(labelText: 'Motivo específico'),
+                    decoration: InputDecoration(
+                      labelText: 'Motivo específico',
+                      prefixIcon: Icon(Icons.info_outline, color: Colors.red[400]),
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(12),
+                        borderSide: BorderSide(color: Colors.red.shade400, width: 2),
+                      ),
+                    ),
                     items: _motivosPorCausa[_causa]!
                         .map((m) => DropdownMenuItem(value: m, child: Text(m)))
                         .toList(),
                     onChanged: (v) => setState(() => _motivo = v),
-                    validator: (value) => value == null || value.isEmpty
+                    validator: (v) => v == null || v.isEmpty
                         ? 'Seleccione un motivo'
                         : null,
                   ),
-                ]
+                ],
               ],
-              SizedBox(height: 20),
+
+              SizedBox(height: 24),
+
+              // Botón Guardar
               SizedBox(
                 width: double.infinity,
-                child: ElevatedButton(
+                height: 48,
+                child: ElevatedButton.icon(
                   onPressed: _save,
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
-                  child: Text("Guardar"),
+                  icon: Icon(Icons.save_outlined, color: Colors.white),
+                  label: Text(
+                    'Guardar',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.green[700],
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    elevation: 4,
+                    shadowColor: Colors.green.withOpacity(0.4),
+                  ),
                 ),
               ),
+              SizedBox(height: 8),
             ],
           ),
         ),

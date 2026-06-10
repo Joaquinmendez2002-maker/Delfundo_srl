@@ -1,80 +1,50 @@
-import 'package:sqflite/sqflite.dart';
-import 'package:path/path.dart';
 import '../models/entrega.dart';
 
+/// Versión compatible con Flutter Web (almacenamiento en memoria).
+/// sqflite solo funciona en Android/iOS, no en Chrome.
 class EntregaDatabase {
-  static Database? _database;
+  static final List<Entrega> _entregas = [];
+  static int _nextId = 1;
 
-  static Future<Database> getDatabase() async {
-    if (_database != null) return _database!;
-
-    final dbPath = await getDatabasesPath();
-    final path = join(dbPath, 'entregas.db');
-
-    _database = await openDatabase(
-      path,
-      version: 2,
-      onCreate: (db, version) async {
-        await db.execute('''
-          CREATE TABLE entregas (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            cliente TEXT NOT NULL,
-            estado TEXT NOT NULL,
-            productoDevuelto TEXT,
-            causaDevolucion TEXT,
-            motivoEspecifico TEXT,
-            ubicacion TEXT,
-            fecha TEXT NOT NULL
-          )
-        ''');
-      },
-      onUpgrade: (db, oldVersion, newVersion) async {
-        if (oldVersion < 2) {
-          await db.execute('ALTER TABLE entregas ADD COLUMN productoDevuelto TEXT');
-          await db.execute('ALTER TABLE entregas ADD COLUMN causaDevolucion TEXT');
-          await db.execute('ALTER TABLE entregas ADD COLUMN motivoEspecifico TEXT');
-          await db.execute('ALTER TABLE entregas ADD COLUMN ubicacion TEXT');
-          await db.execute('ALTER TABLE entregas ADD COLUMN fecha TEXT');
-        }
-      },
-    );
-
-    return _database!;
-  }
-
-  // Insertar una entrega
+  /// Insertar una nueva entrega
   static Future<int> insertarEntrega(Entrega entrega) async {
-    final db = await getDatabase();
-    return await db.insert('entregas', entrega.toMap());
-  }
-
-  // Obtener todas las entregas
-  static Future<List<Entrega>> obtenerEntregas() async {
-    final db = await getDatabase();
-    final List<Map<String, dynamic>> maps = await db.query('entregas');
-    return maps.map((map) => Entrega.fromMap(map)).toList();
-  }
-
-  // Eliminar una entrega por ID
-  static Future<void> eliminarPorId(int id) async {
-    final db = await getDatabase();
-    await db.delete('entregas', where: 'id = ?', whereArgs: [id]);
-  }
-
-  // ✅ ACTUALIZAR entrega existente
-  static Future<int> actualizarEntrega(Entrega entrega) async {
-    final db = await getDatabase();
-    return await db.update(
-      'entregas',
-      entrega.toMap(),
-      where: 'id = ?',
-      whereArgs: [entrega.id],
+    final nueva = Entrega(
+      id: _nextId++,
+      cliente: entrega.cliente,
+      estado: entrega.estado,
+      productoDevuelto: entrega.productoDevuelto,
+      causaDevolucion: entrega.causaDevolucion,
+      motivoEspecifico: entrega.motivoEspecifico,
+      ubicacion: entrega.ubicacion,
+      fecha: entrega.fecha,
     );
+    _entregas.add(nueva);
+    return nueva.id!;
   }
 
-  // ✅ Eliminar todos los registros (opcional)
+  /// Obtener todas las entregas
+  static Future<List<Entrega>> obtenerEntregas() async {
+    return List.from(_entregas);
+  }
+
+  /// Actualizar entrega existente
+  static Future<int> actualizarEntrega(Entrega entrega) async {
+    final index = _entregas.indexWhere((e) => e.id == entrega.id);
+    if (index != -1) {
+      _entregas[index] = entrega;
+      return 1;
+    }
+    return 0;
+  }
+
+  /// Eliminar por ID
+  static Future<void> eliminarPorId(int id) async {
+    _entregas.removeWhere((e) => e.id == id);
+  }
+
+  /// Eliminar todo
   static Future<void> eliminarTodo() async {
-    final db = await getDatabase();
-    await db.delete('entregas');
+    _entregas.clear();
+    _nextId = 1;
   }
 }
